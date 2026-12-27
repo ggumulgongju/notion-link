@@ -100,7 +100,7 @@
       min-height: 360px;
     }
 
-    /* 나무 이정표 프레임: 팻말 끈이 가지 뒤로 들어가도록 z-index: 2 */
+    /* 나무 이정표 프레임: 팻말 끈과 원숭이 왼손·왼다리가 뒤로 들어가도록 z-index: 2 */
     .signpost-img {
       position: absolute;
       inset: 0;
@@ -113,29 +113,59 @@
       z-index: 2;
     }
 
-    /* 왼쪽 바깥 원숭이 */
-    .monkey-wrap {
+    /* 원숭이 앞·뒤 공통 위치 (나무 잡은 손 근처 기준으로 확대) */
+    .monkey-layer {
       position: absolute;
       left: -1%;
       top: 18%;
       width: 25%;
-      z-index: 5;
-      cursor: pointer;
-      transform-origin: center center;
+      transform-origin: 70% 55%;
       transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
-    .monkey-wrap:hover {
-      transform: scale(1.13);
-    }
-
-    .monkey-wrap img {
+    .monkey-layer img {
       width: 100%;
       height: auto;
       display: block;
       user-select: none;
       pointer-events: none;
+    }
+
+    /* 원숭이 뒷레이어: 나무 뒤로 숨는 왼손·왼다리 포함 */
+    .monkey-back {
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .monkey-back img {
       filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.06));
+    }
+
+    /* 원숭이 앞레이어: 왼손·왼다리 부분만 잘라내어 얼굴·몸·꼬리·오른손·오른다리만 나무 앞에 표시 */
+    .monkey-front {
+      z-index: 5;
+      cursor: pointer;
+      clip-path: polygon(
+        0% 0%,
+        100% 0%,
+        100% 46%,
+        80% 46%,
+        76% 50%,
+        76% 52%,
+        85% 54%,
+        88.5% 57%,
+        88% 65%,
+        74% 67%,
+        74% 74%,
+        85% 80%,
+        89% 83%,
+        89% 100%,
+        0% 100%
+      );
+    }
+
+    .monkey-layer.monkey-hovered {
+      transform: scale(1.1);
     }
 
     /* 가지 바로 뒤에서 시작해 중앙 정렬되는 팻말 기둥 */
@@ -156,18 +186,18 @@
       width: 100%;
       flex-shrink: 0;
       cursor: pointer;
-      transform-origin: center center;
+      transform-origin: 50% 42%; /* 매듭 근처 기준으로 커져 윗 밧줄이 자연스럽게 유지 */
       transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
-      margin-top: -7%; /* 밧줄 윗부분을 앞 팻말 뒤로 숨겨 짧은 연결끈처럼 정리 */
+      margin-top: -7%;
     }
 
     .plank-item:first-child {
       margin-top: 0;
     }
 
+    /* z-index를 올리지 않아 윗부분 밧줄이 윗 팻말 앞으로 나오지 않음 */
     .plank-item:hover {
       transform: scale(1.06);
-      z-index: 50 !important;
     }
 
     .plank-item img {
@@ -196,7 +226,6 @@
       text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
     }
 
-    /* 5~7개일 때 글자 크기도 비례해서 조절 */
     .planks-column[data-count="5"] .plank-label {
       font-size: clamp(0.64rem, 1.75vw, 0.88rem);
     }
@@ -330,11 +359,15 @@
     </div>
 
     <div class="scene">
-      <div class="monkey-wrap" title="안녕! 마우스를 올려봐!">
-        <img src="./monkey_climb.png" alt="매달린 원숭이">
+      <div class="monkey-layer monkey-back" id="monkey-back">
+        <img src="./monkey_climb.png" alt="">
       </div>
 
       <img src="./tree_signpost.png" alt="나무 이정표" class="signpost-img">
+
+      <div class="monkey-layer monkey-front" id="monkey-front" title="안녕! 마우스를 올려봐!">
+        <img src="./monkey_climb.png" alt="매달린 원숭이">
+      </div>
 
       <div class="planks-column" id="planks-column"></div>
     </div>
@@ -386,6 +419,19 @@
     const addBtn = document.getElementById("add-btn");
     const countBadge = document.getElementById("count-badge");
 
+    const monkeyBack = document.getElementById("monkey-back");
+    const monkeyFront = document.getElementById("monkey-front");
+
+    monkeyFront.addEventListener("mouseenter", () => {
+      monkeyBack.classList.add("monkey-hovered");
+      monkeyFront.classList.add("monkey-hovered");
+    });
+
+    monkeyFront.addEventListener("mouseleave", () => {
+      monkeyBack.classList.remove("monkey-hovered");
+      monkeyFront.classList.remove("monkey-hovered");
+    });
+
     const modal = document.getElementById("modal");
     const modalTitle = document.getElementById("modal-title");
     const inputLabel = document.getElementById("input-label");
@@ -406,7 +452,6 @@
       return "https://" + trimmed;
     }
 
-    /* 7개까지 한 화면에 들어오도록 개수별 팻말 너비 자동 조절 */
     function getColumnWidthPercent(count) {
       if (count <= 4) return 44;
       if (count === 5) return 39;
@@ -444,7 +489,7 @@
       links.forEach((item, index) => {
         const el = document.createElement("div");
         el.className = "plank-item";
-        el.style.zIndex = String(20 - index); /* 위 팻말이 아래 팻말 끈 앞쪽에 오도록 */
+        el.style.zIndex = String(20 - index);
         el.title = editMode ? "클릭해서 수정" : `${item.label} (${item.url})`;
 
         const delBtn = document.createElement("button");
