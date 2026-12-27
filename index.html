@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Notion Jungle Signpost Links - 나른나른</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: transparent;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      padding: 12px;
+    }
+
+    /* 웜 베이지 카드 위젯 */
+    .widget-card {
+      background-color: #F7F6F3;
+      border: 1px solid #E5E2DC;
+      border-radius: 24px;
+      padding: 18px 22px 24px;
+      width: 100%;
+      max-width: 680px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+      position: relative;
+    }
+
+    /* 우측 상단 버튼 영역 */
+    .header-actions {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+      position: relative;
+      z-index: 20;
+    }
+
+    .count-badge {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #9B9A97;
+      margin-right: 4px;
+      display: none;
+    }
+
+    .widget-card.edit-mode .count-badge {
+      display: inline-block;
+    }
+
+    .btn {
+      background-color: #FFFFFF;
+      border: 1px solid #E5E2DC;
+      color: #7A756E;
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      background-color: #ECEAE4;
+      color: #37352F;
+    }
+
+    .btn.active {
+      background-color: #C0A080;
+      border-color: #C0A080;
+      color: #FFFFFF;
+    }
+
+    .btn.add-btn {
+      display: none;
+    }
+
+    .widget-card.edit-mode .btn.add-btn {
+      display: inline-block;
+    }
+
+    .btn.add-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* 전체 무대 */
+    .scene {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 0.95;
+      min-height: 450px;
+    }
+
+    /* 나무 이정표 프레임 */
+    .signpost-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: left top;
+      pointer-events: none;
+      user-select: none;
+      z-index: 2;
+    }
+
+    /* 기둥 왼쪽 바깥에 큼직하게 매달린 원숭이 (마우스 오버 시 커짐) */
+    .monkey-wrap {
+      position: absolute;
+      left: -2%;
+      top: 18%;
+      width: 26%;
+      z-index: 5; /* 기둥 옆에 완전히 보이도록 배치 */
+      cursor: pointer;
+      transform-origin: center center;
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .monkey-wrap:hover {
+      transform: scale(1.15); /* 마우스 올렸을 때 큼직하게 확대 */
+    }
+
+    .monkey-wrap img {
+      width: 100%;
+      height: auto;
+      display: block;
+      user-select: none;
+      pointer-events: none;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.06));
+    }
+
+    /* 가로 가지 아래 7개 팻말 세로 정렬 영역 */
+    .planks-column {
+      position: absolute;
+      left: 36%;
+      top: 22.5%; /* 가지 바로 아래 */
+      width: 53%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0px;
+      z-index: 3;
+    }
+
+    /* 개별 나무 팻말 */
+    .plank-item {
+      position: relative;
+      width: 100%;
+      cursor: pointer;
+      transform-origin: center center;
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+      margin-top: -10px; /* 밧줄 고리가 자연스럽게 겹치며 정렬 */
+    }
+
+    .plank-item:first-child {
+      margin-top: 0;
+    }
+
+    /* 마우스 올리면 팻말 확대 */
+    .plank-item:hover {
+      transform: scale(1.05);
+      z-index: 10;
+    }
+
+    .plank-item img {
+      width: 100%;
+      height: auto;
+      display: block;
+      user-select: none;
+      pointer-events: none;
+      filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.05));
+    }
+
+    /* 팻말 글자 (중앙 배치) */
+    .plank-label {
+      position: absolute;
+      left: 31%;
+      right: 12%;
+      top: 61%;
+      transform: translateY(-50%);
+      text-align: center;
+      font-size: clamp(0.72rem, 2.1vw, 1.02rem);
+      font-weight: 700;
+      color: #4A3728;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+    }
+
+    /* 삭제(×) 버튼 */
+    .delete-btn {
+      display: none;
+      position: absolute;
+      right: -8px;
+      top: 38%;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 1px solid #E5E2DC;
+      background-color: #FFFFFF;
+      color: #9E5A50;
+      font-size: 0.75rem;
+      font-weight: 700;
+      line-height: 1;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      z-index: 15;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+    }
+
+    .delete-btn:hover {
+      background-color: #FBECEA;
+    }
+
+    .widget-card.edit-mode .delete-btn {
+      display: flex;
+    }
+
+    .widget-card.edit-mode .plank-label {
+      opacity: 0.8;
+    }
+
+    /* 모달 팝업 */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(55, 53, 47, 0.35);
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      padding: 16px;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background-color: #F7F6F3;
+      border: 1px solid #E5E2DC;
+      border-radius: 16px;
+      padding: 20px 22px;
+      width: 100%;
+      max-width: 320px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.12);
+    }
+
+    .modal-title {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: #37352F;
+      margin-bottom: 12px;
+    }
+
+    .form-group {
+      margin-bottom: 10px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: #7A756E;
+      margin-bottom: 4px;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #E5E2DC;
+      border-radius: 8px;
+      background-color: #FFFFFF;
+      font-family: inherit;
+      font-size: 0.82rem;
+      color: #37352F;
+      outline: none;
+    }
+
+    .form-group input:focus {
+      border-color: #C0A080;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+      margin-top: 14px;
+    }
+
+    .btn.save-btn {
+      background-color: #C0A080;
+      border-color: #C0A080;
+      color: #FFFFFF;
+    }
+
+    .btn.save-btn:hover {
+      background-color: #AC8C6C;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="widget-card" id="widget-card">
+    <div class="header-actions">
+      <span class="count-badge" id="count-badge">0 / 7</span>
+      <button class="btn add-btn" id="add-btn">+ 팻말 추가</button>
+      <button class="btn" id="edit-toggle-btn">링크 수정</button>
+    </div>
+
+    <div class="scene">
+      <div class="monkey-wrap" title="안녕! 마우스를 올려봐!">
+        <img src="./monkey_climb.png" alt="매달린 원숭이">
+      </div>
+
+      <img src="./tree_signpost.png" alt="나무 이정표" class="signpost-img">
+
+      <div class="planks-column" id="planks-column"></div>
+    </div>
+  </div>
+
+  <!-- 링크 추가 / 수정 모달 -->
+  <div class="modal-overlay" id="modal">
+    <div class="modal-box">
+      <div class="modal-title" id="modal-title">이정표 링크 수정</div>
+      <div class="form-group">
+        <label for="input-label">설명 (이름)</label>
+        <input type="text" id="input-label" placeholder="예: 학점, 인천대, 유튜브">
+      </div>
+      <div class="form-group">
+        <label for="input-url">링크 주소 (URL)</label>
+        <input type="url" id="input-url" placeholder="https://...">
+      </div>
+      <div class="modal-actions">
+        <button class="btn" id="cancel-btn">취소</button>
+        <button class="btn save-btn" id="save-btn">저장</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "narim_signpost_links";
+    const MAX_LINKS = 7;
+
+    const defaultLinks = [
+      { label: "인천대", url: "https://www.inu.ac.kr" },
+      { label: "네이버", url: "https://www.naver.com" },
+      { label: "유튜브", url: "https://www.youtube.com" },
+      { label: "학점", url: "https://portal.inu.ac.kr" }
+    ];
+
+    let links = [];
+    try {
+      links = JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultLinks;
+    } catch (e) {
+      links = defaultLinks;
+    }
+
+    let editMode = false;
+    let editingIndex = null;
+
+    const cardEl = document.getElementById("widget-card");
+    const colEl = document.getElementById("planks-column");
+    const editToggleBtn = document.getElementById("edit-toggle-btn");
+    const addBtn = document.getElementById("add-btn");
+    const countBadge = document.getElementById("count-badge");
+
+    const modal = document.getElementById("modal");
+    const modalTitle = document.getElementById("modal-title");
+    const inputLabel = document.getElementById("input-label");
+    const inputUrl = document.getElementById("input-url");
+    const cancelBtn = document.getElementById("cancel-btn");
+    const saveBtn = document.getElementById("save-btn");
+
+    function saveLinks() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(links));
+      } catch (e) {}
+    }
+
+    function normalizeUrl(url) {
+      const trimmed = url.trim();
+      if (!trimmed) return "https://";
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      return "https://" + trimmed;
+    }
+
+    function openModal(index = null) {
+      editingIndex = index;
+      if (index === null) {
+        modalTitle.textContent = "새 팻말 추가";
+        inputLabel.value = "";
+        inputUrl.value = "https://";
+      } else {
+        modalTitle.textContent = "이정표 링크 수정";
+        inputLabel.value = links[index].label;
+        inputUrl.value = links[index].url;
+      }
+      modal.classList.add("open");
+      setTimeout(() => inputLabel.focus(), 50);
+    }
+
+    function closeModal() {
+      modal.classList.remove("open");
+      editingIndex = null;
+    }
+
+    function render() {
+      colEl.innerHTML = "";
+      countBadge.textContent = `${links.length} / ${MAX_LINKS}`;
+      addBtn.disabled = links.length >= MAX_LINKS;
+
+      links.forEach((item, index) => {
+        const el = document.createElement("div");
+        el.className = "plank-item";
+        el.title = editMode ? "클릭해서 수정" : `${item.label} (${item.url})`;
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "delete-btn";
+        delBtn.textContent = "×";
+        delBtn.title = "삭제";
+        delBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          links.splice(index, 1);
+          saveLinks();
+          render();
+        });
+
+        const img = document.createElement("img");
+        img.src = "./wooden_plank.png";
+        img.alt = item.label;
+
+        const label = document.createElement("span");
+        label.className = "plank-label";
+        label.textContent = item.label || "링크";
+
+        el.appendChild(delBtn);
+        el.appendChild(img);
+        el.appendChild(label);
+
+        el.addEventListener("click", () => {
+          if (editMode) {
+            openModal(index);
+          } else {
+            window.open(normalizeUrl(item.url), "_blank", "noopener,noreferrer");
+          }
+        });
+
+        colEl.appendChild(el);
+      });
+    }
+
+    editToggleBtn.addEventListener("click", () => {
+      editMode = !editMode;
+      cardEl.classList.toggle("edit-mode", editMode);
+      editToggleBtn.classList.toggle("active", editMode);
+      editToggleBtn.textContent = editMode ? "완료" : "링크 수정";
+      render();
+    });
+
+    addBtn.addEventListener("click", () => {
+      if (links.length >= MAX_LINKS) return;
+      openModal(null);
+    });
+
+    cancelBtn.addEventListener("click", closeModal);
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal) closeModal();
+    });
+
+    saveBtn.addEventListener("click", () => {
+      const label = inputLabel.value.trim() || "링크";
+      const url = normalizeUrl(inputUrl.value);
+
+      if (editingIndex === null) {
+        if (links.length < MAX_LINKS) {
+          links.push({ label, url });
+        }
+      } else {
+        links[editingIndex] = { label, url };
+      }
+
+      saveLinks();
+      render();
+      closeModal();
+    });
+
+    inputUrl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") saveBtn.click();
+    });
+
+    render();
+  </script>
+</body>
+</html>
